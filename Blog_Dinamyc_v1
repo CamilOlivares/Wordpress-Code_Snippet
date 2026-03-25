@@ -1,0 +1,650 @@
+<?php
+/*
+Plugin Name: DigitalDevs Dynamic Blog Grid
+Description: Shortcode [custom_blog] con panel de control, selectores visuales, guardado de estilos, layouts dinámicos y preview en vivo (Sin transparencia).
+Version: 5.6
+Author: DigitalDevs Custom Tools
+*/
+
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+// =============================================================================
+// 1. REGISTRAR CONFIGURACIONES Y MENÚ
+// =============================================================================
+function ddblog_register_settings() {
+    // Definir 10 paletas predefinidas
+    $palettes = array(
+        'estilo_base' => array('name' => 'Estilo Base Predeterminado', 'primary_rgb' => '0, 111, 179', 'accent_rgb' => '254, 101, 101', 'bg_start_rgb'=> '10, 19, 45', 'bg_end_rgb' => '17, 17, 17', 'text_rgb' => '255, 255, 255'),
+        'neo_purple'  => array('name' => 'Neo Purple Futurism', 'primary_rgb' => '111, 66, 193', 'accent_rgb' => '236, 72, 153', 'bg_start_rgb'=> '15, 12, 41', 'bg_end_rgb' => '48, 43, 99', 'text_rgb' => '240, 240, 240'),
+        'cyber_lime'  => array('name' => 'Cyber Lime Attack', 'primary_rgb' => '50, 255, 126', 'accent_rgb' => '255, 255, 255', 'bg_start_rgb'=> '0, 0, 0', 'bg_end_rgb' => '20, 20, 20', 'text_rgb' => '200, 200, 200'),
+        'ocean_breeze'=> array('name' => 'Ocean Breeze', 'primary_rgb' => '0, 180, 216', 'accent_rgb' => '144, 224, 239', 'bg_start_rgb'=> '3, 4, 94', 'bg_end_rgb' => '0, 119, 182', 'text_rgb' => '255, 255, 255'),
+        'sunset_glow' => array('name' => 'Sunset Glow', 'primary_rgb' => '247, 37, 133', 'accent_rgb' => '252, 191, 73', 'bg_start_rgb'=> '43, 45, 66', 'bg_end_rgb' => '141, 153, 174', 'text_rgb' => '255, 255, 255'),
+        'matrix_hack' => array('name' => 'Matrix Hacker', 'primary_rgb' => '0, 255, 65', 'accent_rgb' => '0, 143, 17', 'bg_start_rgb'=> '0, 0, 0', 'bg_end_rgb' => '13, 2, 8', 'text_rgb' => '0, 255, 65'),
+        'synthwave'   => array('name' => 'Retro Synthwave', 'primary_rgb' => '255, 0, 128', 'accent_rgb' => '0, 255, 255', 'bg_start_rgb'=> '45, 0, 113', 'bg_end_rgb' => '17, 0, 43', 'text_rgb' => '255, 255, 255'),
+        'monochrome'  => array('name' => 'Monochrome Pure', 'primary_rgb' => '255, 255, 255', 'accent_rgb' => '150, 150, 150', 'bg_start_rgb'=> '10, 10, 10', 'bg_end_rgb' => '0, 0, 0', 'text_rgb' => '255, 255, 255'),
+        'gold_elite'  => array('name' => 'Gold Prestige', 'primary_rgb' => '255, 215, 0', 'accent_rgb' => '218, 165, 32', 'bg_start_rgb'=> '20, 20, 20', 'bg_end_rgb' => '0, 0, 0', 'text_rgb' => '250, 250, 250'),
+        'crimson_dark'=> array('name' => 'Crimson Night', 'primary_rgb' => '220, 20, 60', 'accent_rgb' => '255, 99, 71', 'bg_start_rgb'=> '26, 0, 0', 'bg_end_rgb' => '10, 0, 0', 'text_rgb' => '240, 240, 240')
+    );
+    update_option('ddblog_palettes', $palettes);
+
+    // Opciones de Color
+    register_setting('ddblog_options_group', 'ddblog_primary_rgb');
+    register_setting('ddblog_options_group', 'ddblog_accent_rgb');
+    register_setting('ddblog_options_group', 'ddblog_bg_start_rgb');
+    register_setting('ddblog_options_group', 'ddblog_bg_end_rgb');
+    register_setting('ddblog_options_group', 'ddblog_text_rgb');
+
+    // Opciones de Tipografía
+    register_setting('ddblog_options_group', 'ddblog_font_family');
+    register_setting('ddblog_options_group', 'ddblog_font_size');
+    register_setting('ddblog_options_group', 'ddblog_font_weight');
+    register_setting('ddblog_options_group', 'ddblog_font_style');
+    register_setting('ddblog_options_group', 'ddblog_text_decoration');
+
+    // Opción para Layout Global (Por si no usan shortcode específico)
+    register_setting('ddblog_options_group', 'ddblog_default_layout');
+
+    // Guardar Estilos del Usuario (JSON)
+    register_setting('ddblog_options_group', 'ddblog_user_styles_json');
+
+    // Valores por defecto
+    add_option('ddblog_primary_rgb', '0, 111, 179');
+    add_option('ddblog_accent_rgb', '254, 101, 101');
+    add_option('ddblog_bg_start_rgb', '10, 19, 45');
+    add_option('ddblog_bg_end_rgb', '17, 17, 17');
+    add_option('ddblog_text_rgb', '255, 255, 255');
+    add_option('ddblog_font_family', 'Rajdhani');
+    add_option('ddblog_font_size', '15px');
+    add_option('ddblog_font_weight', 'normal');
+    add_option('ddblog_font_style', 'normal');
+    add_option('ddblog_text_decoration', 'none');
+    add_option('ddblog_default_layout', 'grid');
+    add_option('ddblog_user_styles_json', '{}');
+}
+add_action('admin_init', 'ddblog_register_settings');
+
+function ddblog_create_menu() {
+    add_menu_page(
+        'Blog Dynamic',
+        'Blog Dynamic',
+        'manage_options',
+        'ddblog_settings',
+        'ddblog_settings_page_html',
+        'dashicons-layout',
+        100
+    );
+}
+add_action('admin_menu', 'ddblog_create_menu');
+
+// =============================================================================
+// 2. HTML DEL PANEL DE CONFIGURACIÓN Y PREVIEW
+// =============================================================================
+function ddblog_settings_page_html() {
+    $palettes = get_option('ddblog_palettes');
+    $user_styles_json = get_option('ddblog_user_styles_json', '{}');
+    ?>
+    <style>
+        .ddblog-wrap-master { font-family: sans-serif; max-width: 1300px; margin-top: 20px; }
+        .ddblog-grid-panel { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin-top: 20px;}
+        .ddblog-box { background: #fff; padding: 20px; border: 1px solid #ccd0d4; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 20px;}
+        
+        .color-row { display: flex; align-items: center; gap: 10px; }
+        .color-row input[type="color"] { width: 40px; height: 40px; padding: 0; border: none; border-radius: 4px; cursor: pointer; }
+        .color-row input[type="text"] { flex: 1; max-width: 200px; font-family: monospace; }
+
+        /* Custom Dropdown */
+        .custom-select-wrapper { position: relative; user-select: none; width: 100%; max-width: 350px; margin-bottom: 20px;}
+        .custom-select { position: relative; display: flex; flex-direction: column; }
+        .custom-select-trigger { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; font-size: 14px; font-weight: 600; color: #333; background: #fff; border: 1px solid #8c8f94; border-radius: 4px; cursor: pointer; }
+        .custom-options { position: absolute; display: block; top: 100%; left: 0; right: 0; border: 1px solid #8c8f94; border-top: 0; background: #fff; transition: all 0.2s; opacity: 0; visibility: hidden; pointer-events: none; z-index: 99; max-height: 300px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-radius: 0 0 4px 4px; }
+        .custom-select.open .custom-options { opacity: 1; visibility: visible; pointer-events: all; }
+        .custom-option { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 10px 15px; cursor: pointer; border-bottom: 1px solid #f0f0f1; transition: background 0.2s; }
+        .custom-option:hover { background: #f6f7f7; }
+        .palette-swatches { display: flex; gap: 4px; }
+        .palette-swatches span { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #ccc; display: inline-block; }
+
+        /* Preview Card Base */
+        .preview-container { position: sticky; top: 40px; }
+        .preview-card {
+            background: rgb(var(--prev-bg-start));
+            border: 1px solid rgba(var(--prev-primary), 0.2); border-radius: 4px; overflow: hidden; position: relative;
+            color: rgb(var(--prev-text)); padding: 0; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            background-image: linear-gradient(-45deg, rgb(var(--prev-bg-start)), rgb(var(--prev-bg-end)));
+            display: flex; flex-direction: column; /* Default Grid */
+        }
+        .preview-card::after { content:''; position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background: rgb(var(--prev-accent)); }
+        
+        .preview-img { height: 160px; background: #333; display: flex; align-items: center; justify-content: center; position: relative; border-bottom: 1px solid rgba(var(--prev-primary), 0.3); flex-shrink: 0; }
+        .preview-badge { position: absolute; top: 10px; left: 10px; background: rgba(var(--prev-primary), 0.85); color: #fff; font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 4px 10px; border-radius: 2px; font-family: monospace; z-index: 10; }
+        .preview-body { padding: 20px; display: flex; flex-direction: column; flex: 1; z-index: 5; position: relative; }
+        .preview-title { font-size: calc(var(--prev-f-size) + 4px); font-weight: 700; color: rgb(var(--prev-text)); margin: 0 0 10px; font-family: var(--prev-f-family); }
+        .preview-excerpt { font-size: var(--prev-f-size); font-weight: var(--prev-f-weight); font-style: var(--prev-f-style); text-decoration: var(--prev-f-decoration); color: rgba(var(--prev-text), 0.8); line-height: 1.5; font-family: var(--prev-f-family); margin-bottom: 15px;}
+
+        /* Preview Layouts */
+        .preview-card.layout-list { flex-direction: row; align-items: stretch; }
+        .preview-card.layout-list .preview-img { height: auto; width: 40%; border-bottom: none; border-right: 1px solid rgba(var(--prev-primary), 0.3); }
+        
+        .preview-card.layout-float { justify-content: flex-end; min-height: 250px; background: none; }
+        .preview-card.layout-float .preview-img { position: absolute; top:0; left:0; width:100%; height:100%; border:none; }
+        .preview-card.layout-float .preview-img::after { content:''; position:absolute; top:0; left:0; width:100%; height:100%; background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(var(--prev-bg-start), 0.9) 100%); }
+        .preview-card.layout-float .preview-body { background: transparent; padding-top: 40px; }
+        .preview-card.layout-float .preview-excerpt { display: none; } /* Ocultar excerpt en float para no saturar */
+
+    </style>
+
+    <div class="wrap ddblog-wrap-master">
+        <h1 class="wp-heading-inline">Blog Dynamic - Panel de Configuración</h1>
+        <hr class="wp-header-end">
+        
+        <div class="ddblog-grid-panel">
+            <div class="ddblog-admin-panel">
+                <form id="ddblog-form" method="post" action="options.php" class="ddblog-form">
+                    <?php settings_fields('ddblog_options_group'); ?>
+                    
+                    <input type="hidden" id="in_user_styles_json" name="ddblog_user_styles_json" value="<?php echo esc_attr($user_styles_json); ?>">
+
+                    <div class="ddblog-box">
+                        <h2>💾 Mis Estilos Personalizados</h2>
+                        <p class="description">Guarda tu combinación actual o carga una anterior.</p>
+                        <div style="display:flex; gap: 15px; align-items: center; margin-bottom: 15px;">
+                            <select id="user_styles_dropdown" style="max-width: 250px;">
+                                <option value="">-- Cargar un estilo guardado --</option>
+                            </select>
+                            <button type="button" id="btn_load_style" class="button button-secondary">Cargar</button>
+                        </div>
+                        <hr style="margin: 15px 0;">
+                        <div style="display:flex; gap: 15px; align-items: center;">
+                            <input type="text" id="new_style_name" placeholder="Nombre para el nuevo estilo..." style="flex:1; max-width: 250px;">
+                            <button type="button" id="btn_save_style" class="button button-primary">Guardar Estilo Actual</button>
+                        </div>
+                    </div>
+
+                    <div class="ddblog-box">
+                        <h2>🎨 Paletas Rápidas (Predefinidas)</h2>
+                        <div class="custom-select-wrapper">
+                            <div class="custom-select">
+                                <div class="custom-select-trigger">
+                                    <span>Seleccionar Paleta...</span>
+                                    <span class="dashicons dashicons-arrow-down-alt2"></span>
+                                </div>
+                                <div class="custom-options">
+                                    <?php foreach ($palettes as $id => $palette) : ?>
+                                        <div class="custom-option" data-palette='<?php echo json_encode($palette); ?>'>
+                                            <span class="palette-name"><?php echo esc_html($palette['name']); ?></span>
+                                            <div class="palette-swatches">
+                                                <span style="background:rgb(<?php echo $palette['primary_rgb']; ?>)"></span>
+                                                <span style="background:rgb(<?php echo $palette['accent_rgb']; ?>)"></span>
+                                                <span style="background:rgb(<?php echo $palette['bg_start_rgb']; ?>)"></span>
+                                                <span style="background:rgb(<?php echo $palette['text_rgb']; ?>)"></span>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h2>🎨 Colores Manuales (Rueda Interactiva)</h2>
+                        <table class="form-table">
+                            <tr>
+                                <th>Primario (Badges)</th>
+                                <td>
+                                    <div class="color-row">
+                                        <input type="color" id="picker_primary">
+                                        <input type="text" id="in_primary" name="ddblog_primary_rgb" value="<?php echo esc_attr(get_option('ddblog_primary_rgb')); ?>" />
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Acento (Hover)</th>
+                                <td>
+                                    <div class="color-row">
+                                        <input type="color" id="picker_accent">
+                                        <input type="text" id="in_accent" name="ddblog_accent_rgb" value="<?php echo esc_attr(get_option('ddblog_accent_rgb')); ?>" />
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Fondo - Inicio</th>
+                                <td>
+                                    <div class="color-row">
+                                        <input type="color" id="picker_bgstart">
+                                        <input type="text" id="in_bgstart" name="ddblog_bg_start_rgb" value="<?php echo esc_attr(get_option('ddblog_bg_start_rgb')); ?>" />
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Fondo - Fin</th>
+                                <td>
+                                    <div class="color-row">
+                                        <input type="color" id="picker_bgend">
+                                        <input type="text" id="in_bgend" name="ddblog_bg_end_rgb" value="<?php echo esc_attr(get_option('ddblog_bg_end_rgb')); ?>" />
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Texto Principal</th>
+                                <td>
+                                    <div class="color-row">
+                                        <input type="color" id="picker_text">
+                                        <input type="text" id="in_text" name="ddblog_text_rgb" value="<?php echo esc_attr(get_option('ddblog_text_rgb')); ?>" />
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="ddblog-box">
+                        <h2>📝 Tipografía del Contenido</h2>
+                        <table class="form-table">
+                            <tr>
+                                <th>Familia</th>
+                                <td>
+                                    <select id="in_ffamily" name="ddblog_font_family">
+                                        <?php 
+                                        $fonts = ['Rajdhani', 'Orbitron', 'Montserrat', 'Roboto', 'Inter', 'Open Sans', 'Poppins'];
+                                        $current_font = get_option('ddblog_font_family');
+                                        foreach($fonts as $font) {
+                                            $selected = ($current_font === $font) ? 'selected' : '';
+                                            echo "<option value='{$font}' {$selected}>{$font}</option>";
+                                        }
+                                        ?>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr><th>Tamaño</th><td><input type="text" id="in_fsize" name="ddblog_font_size" value="<?php echo esc_attr(get_option('ddblog_font_size')); ?>" /></td></tr>
+                            <tr>
+                                <th>Grosor</th>
+                                <td><select id="in_fweight" name="ddblog_font_weight"><option value="normal" <?php selected(get_option('ddblog_font_weight'), 'normal'); ?>>Normal</option><option value="bold" <?php selected(get_option('ddblog_font_weight'), 'bold'); ?>>Negrita</option></select></td>
+                            </tr>
+                            <tr>
+                                <th>Estilo</th>
+                                <td><select id="in_fstyle" name="ddblog_font_style"><option value="normal" <?php selected(get_option('ddblog_font_style'), 'normal'); ?>>Normal</option><option value="italic" <?php selected(get_option('ddblog_font_style'), 'italic'); ?>>Cursiva</option></select></td>
+                            </tr>
+                            <tr>
+                                <th>Decoración</th>
+                                <td><select id="in_fdecor" name="ddblog_text_decoration"><option value="none" <?php selected(get_option('ddblog_text_decoration'), 'none'); ?>>Ninguna</option><option value="underline" <?php selected(get_option('ddblog_text_decoration'), 'underline'); ?>>Subrayado</option><option value="line-through" <?php selected(get_option('ddblog_text_decoration'), 'line-through'); ?>>Tachado</option></select></td>
+                            </tr>
+                        </table>
+                    </div>
+                    
+                    <?php submit_button('Guardar Todos los Cambios en WordPress', 'primary', 'submit', true, ['style' => 'font-size: 16px; padding: 10px 30px;']); ?>
+                </form>
+            </div>
+
+            <div class="preview-container">
+                
+                <div class="ddblog-box">
+                    <h2>⚙️ Generador de Shortcode</h2>
+                    <p class="description">Ajusta los parámetros para generar tu shortcode listo para pegar.</p>
+                    <div style="display:flex; gap:15px; margin-bottom:15px;">
+                        <div>
+                            <label style="font-weight:bold; display:block; margin-bottom:5px;">Posts a mostrar:</label>
+                            <input type="number" id="gen_cantidad" value="6" min="1" max="50" style="width:100%;">
+                        </div>
+                        <div>
+                            <label style="font-weight:bold; display:block; margin-bottom:5px;">Columnas:</label>
+                            <select id="gen_columnas" style="width:100%;">
+                                <option value="1">1 Columna</option>
+                                <option value="2">2 Columnas</option>
+                                <option value="3" selected>3 Columnas</option>
+                                <option value="4">4 Columnas</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-weight:bold; display:block; margin-bottom:5px;">Layout:</label>
+                            <select id="gen_layout" style="width:100%;">
+                                <option value="grid">Grid Clásico</option>
+                                <option value="list">Lista Horizontal</option>
+                                <option value="float">Tarjetas Flotantes</option>
+                            </select>
+                        </div>
+                    </div>
+                    <textarea id="gen_output" readonly style="width:100%; height:50px; background:#f0f0f1; font-family:monospace; resize:none; padding:10px; border:1px solid #ccc;"></textarea>
+                    <button type="button" id="btn_copy_shortcode" class="button button-secondary" style="margin-top:10px; width:100%;">📋 Copiar Shortcode</button>
+                </div>
+
+                <div class="ddblog-box">
+                    <h2>👁️ Vista Previa en Vivo</h2>
+                    <div id="sandbox-card" class="preview-card" style="margin-top: 20px;">
+                        <div class="preview-img">
+                            <span class="preview-badge">Tecnología</span>
+                            <span style="font-size:40px; z-index:5;">🌐</span>
+                        </div>
+                        <div class="preview-body">
+                            <h3 class="preview-title">Título de Prueba del Blog Dynamic</h3>
+                            <p class="preview-excerpt">El texto cambia en tiempo real con las ruedas de color y tipografías. Modifica lo que necesites antes de guardarlo en tu sitio web.</p>
+                            <div style="margin-top: 15px; font-family: monospace; font-size: 11px; font-weight: bold; text-transform: uppercase; color: rgb(var(--prev-accent));">
+                                Explorar Entrada →
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        function rgbToHex(rgbStr) {
+            let parts = rgbStr.split(',');
+            if(parts.length !== 3) return '#000000';
+            let r = parseInt(parts[0].trim()), g = parseInt(parts[1].trim()), b = parseInt(parts[2].trim());
+            return "#" + (1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1);
+        }
+        function hexToRgb(hex) {
+            let r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+            return `${r}, ${g}, ${b}`;
+        }
+
+        const inputs = {
+            primary: document.getElementById('in_primary'),
+            accent: document.getElementById('in_accent'),
+            bgstart: document.getElementById('in_bgstart'),
+            bgend: document.getElementById('in_bgend'),
+            text: document.getElementById('in_text'),
+            ffamily: document.getElementById('in_ffamily'),
+            fsize: document.getElementById('in_fsize'),
+            fweight: document.getElementById('in_fweight'),
+            fstyle: document.getElementById('in_fstyle'),
+            fdecor: document.getElementById('in_fdecor')
+        };
+        const pickers = {
+            primary: document.getElementById('picker_primary'),
+            accent: document.getElementById('picker_accent'),
+            bgstart: document.getElementById('picker_bgstart'),
+            bgend: document.getElementById('picker_bgend'),
+            text: document.getElementById('picker_text')
+        };
+        const sandbox = document.getElementById('sandbox-card');
+        const genLayout = document.getElementById('gen_layout');
+
+        function syncPickers() {
+            Object.keys(pickers).forEach(key => { pickers[key].value = rgbToHex(inputs[key].value); });
+        }
+        
+        Object.keys(pickers).forEach(key => {
+            pickers[key].addEventListener('input', function() { inputs[key].value = hexToRgb(this.value); updatePreview(); });
+            inputs[key].addEventListener('input', function() { pickers[key].value = rgbToHex(this.value); updatePreview(); });
+        });
+
+        function updatePreview() {
+            sandbox.style.setProperty('--prev-primary', inputs.primary.value);
+            sandbox.style.setProperty('--prev-accent', inputs.accent.value);
+            sandbox.style.setProperty('--prev-bg-start', inputs.bgstart.value);
+            sandbox.style.setProperty('--prev-bg-end', inputs.bgend.value);
+            sandbox.style.setProperty('--prev-text', inputs.text.value);
+            
+            sandbox.style.setProperty('--prev-f-family', `"${inputs.ffamily.value}", sans-serif`);
+            sandbox.style.setProperty('--prev-f-size', inputs.fsize.value);
+            sandbox.style.setProperty('--prev-f-weight', inputs.fweight.value);
+            sandbox.style.setProperty('--prev-f-style', inputs.fstyle.value);
+            sandbox.style.setProperty('--prev-f-decoration', inputs.fdecor.value);
+
+            // Cambiar clase de layout en el preview
+            sandbox.className = 'preview-card'; 
+            if(genLayout.value !== 'grid') { sandbox.classList.add('layout-' + genLayout.value); }
+        }
+
+        ['ffamily', 'fsize', 'fweight', 'fstyle', 'fdecor'].forEach(k => {
+            inputs[k].addEventListener('change', updatePreview);
+            inputs[k].addEventListener('input', updatePreview);
+        });
+
+        // Dropdown Paletas
+        const customSelect = document.querySelector('.custom-select');
+        const trigger = document.querySelector('.custom-select-trigger');
+        trigger.addEventListener('click', () => customSelect.classList.toggle('open'));
+        window.addEventListener('click', (e) => { if (!customSelect.contains(e.target)) customSelect.classList.remove('open'); });
+
+        document.querySelectorAll('.custom-option').forEach(option => {
+            option.addEventListener('click', function() {
+                const palette = JSON.parse(this.getAttribute('data-palette'));
+                trigger.querySelector('span').innerText = palette.name;
+                customSelect.classList.remove('open');
+                
+                inputs.primary.value = palette.primary_rgb; inputs.accent.value = palette.accent_rgb;
+                inputs.bgstart.value = palette.bg_start_rgb; inputs.bgend.value = palette.bg_end_rgb; inputs.text.value = palette.text_rgb;
+                syncPickers(); updatePreview();
+            });
+        });
+
+        // Guardado de Estilos
+        const userStylesInput = document.getElementById('in_user_styles_json');
+        const userStylesDropdown = document.getElementById('user_styles_dropdown');
+        let userStyles = {};
+        try { userStyles = JSON.parse(userStylesInput.value || '{}'); } catch(e) {}
+
+        function renderStylesDropdown() {
+            userStylesDropdown.innerHTML = '<option value="">-- Cargar un estilo guardado --</option>';
+            Object.keys(userStyles).forEach(name => {
+                let opt = document.createElement('option'); opt.value = name; opt.innerText = name;
+                userStylesDropdown.appendChild(opt);
+            });
+        }
+        
+        document.getElementById('btn_save_style').addEventListener('click', () => {
+            const name = document.getElementById('new_style_name').value.trim();
+            if(!name) { alert("Por favor, ponle un nombre a tu estilo."); return; }
+            
+            userStyles[name] = {
+                primary: inputs.primary.value, accent: inputs.accent.value,
+                bgstart: inputs.bgstart.value, bgend: inputs.bgend.value, text: inputs.text.value,
+                ffamily: inputs.ffamily.value, fsize: inputs.fsize.value,
+                fweight: inputs.fweight.value, fstyle: inputs.fstyle.value, fdecor: inputs.fdecor.value
+            };
+            userStylesInput.value = JSON.stringify(userStyles); renderStylesDropdown(); document.getElementById('new_style_name').value = '';
+            alert(`¡Estilo "${name}" guardado! Presiona "Guardar Todos los Cambios" abajo para persistirlo.`);
+        });
+
+        document.getElementById('btn_load_style').addEventListener('click', () => {
+            const selected = userStylesDropdown.value;
+            if(!selected || !userStyles[selected]) return;
+            let s = userStyles[selected];
+            inputs.primary.value = s.primary; inputs.accent.value = s.accent;
+            inputs.bgstart.value = s.bgstart; inputs.bgend.value = s.bgend; inputs.text.value = s.text;
+            
+            inputs.ffamily.value = s.ffamily; inputs.fsize.value = s.fsize;
+            inputs.fweight.value = s.fweight; inputs.fstyle.value = s.fstyle; inputs.fdecor.value = s.fdecor;
+            syncPickers(); updatePreview();
+        });
+
+        // Generador de Shortcode
+        const genCantidad = document.getElementById('gen_cantidad');
+        const genColumnas = document.getElementById('gen_columnas');
+        const genOutput = document.getElementById('gen_output');
+        const btnCopy = document.getElementById('btn_copy_shortcode');
+
+        function updateShortcode() {
+            genOutput.value = `[custom_blog cantidad="${genCantidad.value}" columnas="${genColumnas.value}" layout="${genLayout.value}"]`;
+            updatePreview(); // Actualizar preview para mostrar el layout seleccionado
+        }
+        genCantidad.addEventListener('input', updateShortcode);
+        genColumnas.addEventListener('change', updateShortcode);
+        genLayout.addEventListener('change', updateShortcode);
+        
+        btnCopy.addEventListener('click', () => {
+            genOutput.select(); document.execCommand('copy');
+            btnCopy.innerText = "¡Copiado!"; setTimeout(() => btnCopy.innerText = "📋 Copiar Shortcode", 2000);
+        });
+
+        // Inicializar
+        syncPickers(); updatePreview(); renderStylesDropdown(); updateShortcode();
+    });
+    </script>
+    <?php
+}
+
+// =============================================================================
+// 3. EL SHORTCODE [custom_blog] - INTEGRANDO TODO
+// =============================================================================
+function custom_blog_shortcode_v2( $atts ) {
+    $atts = shortcode_atts( [
+        'cantidad'  => 6,
+        'columnas'  => 3,
+        'layout'    => 'grid',
+        'categoria' => '',
+        'post_type' => 'post',
+    ], $atts, 'custom_blog' );
+
+    $args = [
+        'post_type'      => sanitize_text_field( $atts['post_type'] ),
+        'posts_per_page' => intval( $atts['cantidad'] ),
+        'post_status'    => 'publish',
+        'orderby'        => 'date',
+        'order'          => 'DESC',
+    ];
+    if ( ! empty( $atts['categoria'] ) ) { $args['category_name'] = sanitize_text_field( $atts['categoria'] ); }
+    $query = new WP_Query( $args );
+    if ( ! $query->have_posts() ) { return '<p style="text-align:center;color:#ccc;">No hay entradas.</p>'; }
+
+    // Obtener variables de diseño
+    $c_primary  = get_option('ddblog_primary_rgb', '0, 111, 179');
+    $c_accent   = get_option('ddblog_accent_rgb', '254, 101, 101');
+    $c_bg_start = get_option('ddblog_bg_start_rgb', '10, 19, 45');
+    $c_bg_end   = get_option('ddblog_bg_end_rgb', '17, 17, 17');
+    $c_text     = get_option('ddblog_text_rgb', '255, 255, 255');
+    
+    $f_family   = get_option('ddblog_font_family', 'Rajdhani');
+    $f_size     = get_option('ddblog_font_size', '15px');
+    $f_weight   = get_option('ddblog_font_weight', 'normal');
+    $f_style    = get_option('ddblog_font_style', 'normal');
+    $f_decor    = get_option('ddblog_text_decoration', 'none');
+    $f_family_url = str_replace(' ', '+', $f_family);
+
+    $columnas_grid = intval($atts['columnas']);
+    if($columnas_grid < 1 || $columnas_grid > 4) $columnas_grid = 3;
+    
+    $layout = sanitize_text_field($atts['layout']);
+    if(!in_array($layout, ['grid', 'list', 'float'])) $layout = 'grid';
+
+    ob_start(); ?>
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=<?php echo $f_family_url; ?>:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+    :root {
+        --dd-rgb-primary: <?php echo $c_primary; ?>;
+        --dd-rgb-accent: <?php echo $c_accent; ?>;
+        --dd-rgb-bg-start: <?php echo $c_bg_start; ?>;
+        --dd-rgb-bg-end: <?php echo $c_bg_end; ?>;
+        --dd-rgb-text: <?php echo $c_text; ?>;
+        --dd-grid-cols: <?php echo $columnas_grid; ?>;
+        
+        --dd-primary: rgb(var(--dd-rgb-primary));
+        --dd-accent: rgb(var(--dd-rgb-accent));
+        --dd-text: rgb(var(--dd-rgb-text));
+
+        --dd-font-family: '<?php echo esc_attr($f_family); ?>', sans-serif;
+        --dd-font-size: <?php echo esc_attr($f_size); ?>;
+        --dd-font-weight: <?php echo esc_attr($f_weight); ?>;
+        --dd-font-style: <?php echo esc_attr($f_style); ?>;
+        --dd-text-decoration: <?php echo esc_attr($f_decor); ?>;
+    }
+
+    .cb-blog-wrap { font-family: var(--dd-font-family); padding: 80px 20px; background: linear-gradient(-45deg, rgb(var(--dd-rgb-bg-start)), rgb(var(--dd-rgb-bg-end)), rgba(var(--dd-rgb-primary), 0.2), rgb(var(--dd-rgb-bg-start))); background-size: 400% 400%; animation: cyberFlow 18s ease infinite; border-radius: 12px; position: relative; overflow: hidden; border: 1px solid rgba(var(--dd-rgb-primary), 0.2); box-shadow: 0 0 50px rgba(var(--dd-rgb-primary), 0.1); }
+    @keyframes cyberFlow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+    .cb-blog-header { text-align: center; margin-bottom: 60px; position: relative; z-index: 2; }
+    .cb-blog-label { font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 700; color: var(--dd-primary); text-transform: uppercase; letter-spacing: 5px; }
+    .cb-blog-title { font-family: 'Orbitron', sans-serif; font-size: 48px; font-weight: 900; color: var(--dd-text); margin: 10px 0 0; text-transform: uppercase; }
+    .cb-blog-title span { color: var(--dd-primary); }
+
+    /* ── Grid Principal ── */
+    .cb-blog-grid { display: grid; grid-template-columns: repeat(var(--dd-grid-cols), 1fr); gap: 30px; max-width: 1300px; margin: 0 auto; position: relative; z-index: 2; }
+    @media (max-width: 1024px) { .cb-blog-grid { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 640px)  { .cb-blog-grid { grid-template-columns: 1fr; } }
+
+    /* ── Tarjeta Base ── */
+    .cb-card { background: rgb(var(--dd-rgb-bg-start)); border: 1px solid rgba(var(--dd-rgb-primary), 0.2); border-radius: 4px; overflow: hidden; transition: all 0.4s ease; display: flex; flex-direction: column; text-decoration: none; color: var(--dd-text); position: relative; }
+    .cb-card::after { content:''; position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: var(--dd-accent); transform: scaleX(0); transition: transform 0.4s ease; }
+    .cb-card:hover { transform: translateY(-5px) scale(1.02); border-color: rgba(var(--dd-rgb-accent), 0.5); box-shadow: 0 10px 40px rgba(var(--dd-rgb-accent), 0.15); z-index: 10; }
+    .cb-card:hover::after { transform: scaleX(1); }
+
+    .cb-card-img-wrap { position: relative; height: 200px; overflow: hidden; flex-shrink: 0; border-bottom: 1px solid rgba(var(--dd-rgb-primary), 0.15); }
+    .cb-card-img-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease; display: block; }
+    .cb-card:hover .cb-card-img-wrap img { transform: scale(1.05); filter: hue-rotate(10deg); }
+    .cb-wave-overlay { position: absolute; bottom: -2px; left: 0; width: 100%; height: 40px; z-index: 2; opacity: 0.8; }
+    .cb-wave-overlay path { fill: rgb(var(--dd-rgb-bg-start)); }
+    .cb-cat-badge { font-family: 'Orbitron', sans-serif; position: absolute; top: 10px; left: 10px; background: rgba(var(--dd-rgb-primary), 0.85); color: #fff; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; padding: 4px 10px; border-radius: 2px; z-index: 3; }
+
+    .cb-card-body { padding: 20px; display: flex; flex-direction: column; flex: 1; position: relative; z-index: 5; }
+    .cb-card-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(var(--dd-rgb-text), 0.6); margin-bottom: 8px; text-transform: uppercase; }
+    .cb-meta-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--dd-accent); display: inline-block;}
+    
+    .cb-card-title { font-family: var(--dd-font-family); font-size: calc(var(--dd-font-size) + 4px); font-weight: 700; color: var(--dd-text); line-height: 1.2; margin: 0 0 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .cb-card-excerpt { font-family: var(--dd-font-family); font-size: var(--dd-font-size); font-weight: var(--dd-font-weight); font-style: var(--dd-font-style); text-decoration: var(--dd-text-decoration); color: rgba(var(--dd-rgb-text), 0.8); line-height: 1.5; flex: 1; margin-bottom: 15px; }
+
+    .cb-card-footer { padding-top: 15px; border-top: 1px solid rgba(var(--dd-rgb-primary), 0.1); }
+    .cb-read-more { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700; color: var(--dd-accent); text-transform: uppercase; letter-spacing: 2px; display: flex; align-items: center; justify-content: space-between; transition: all 0.3s ease; }
+    .cb-arrow { width: 18px; height: 18px; fill: var(--dd-accent); transition: transform 0.3s ease; }
+    .cb-card:hover .cb-read-more { color: var(--dd-text); }
+    .cb-card:hover .cb-arrow { transform: translateX(5px); fill: var(--dd-text); }
+
+    /* ── MODIFICADORES DE LAYOUT ── */
+    
+    /* Layout: List (Horizontal) */
+    .cb-blog-grid.layout-list { grid-template-columns: 1fr; max-width: 900px; }
+    .cb-blog-grid.layout-list .cb-card { flex-direction: row; align-items: stretch; }
+    .cb-blog-grid.layout-list .cb-card-img-wrap { width: 35%; height: auto; min-height: 200px; border-bottom: none; border-right: 1px solid rgba(var(--dd-rgb-primary), 0.15); }
+    .cb-blog-grid.layout-list .cb-wave-overlay { display: none; } /* Ocultar ola en vista lista */
+    @media (max-width: 640px) {
+        .cb-blog-grid.layout-list .cb-card { flex-direction: column; }
+        .cb-blog-grid.layout-list .cb-card-img-wrap { width: 100%; height: 200px; border-right: none; border-bottom: 1px solid rgba(var(--dd-rgb-primary), 0.15); }
+    }
+
+    /* Layout: Float (Imagen de fondo completa) */
+    .cb-blog-grid.layout-float .cb-card { justify-content: flex-end; min-height: 350px; background: none; }
+    .cb-blog-grid.layout-float .cb-card-img-wrap { position: absolute; top:0; left:0; width:100%; height:100%; border:none; }
+    .cb-blog-grid.layout-float .cb-card-img-wrap::after { content:''; position:absolute; top:0; left:0; width:100%; height:100%; background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(var(--dd-rgb-bg-start), 0.9) 100%); }
+    .cb-blog-grid.layout-float .cb-card-body { background: transparent; padding-top: 40px; }
+    .cb-blog-grid.layout-float .cb-card-excerpt { display: none; } /* Ocultar excerpt en float para no saturar */
+
+    </style>
+
+    <div class="cb-blog-wrap">
+        <div class="cb-blog-header">
+            <span class="cb-blog-label">Novedades &amp; Tendencias</span>
+            <h2 class="cb-blog-title">Últimas <span>Noticias</span></h2>
+        </div>
+
+        <div class="cb-blog-grid layout-<?php echo esc_attr($layout); ?>">
+        <?php while ( $query->have_posts() ) : $query->the_post();
+            $cats      = get_the_category();
+            $cat_name  = ! empty( $cats ) ? esc_html( $cats[0]->name ) : '';
+        ?>
+            <a class="cb-card" href="<?php the_permalink(); ?>">
+                <div class="cb-card-img-wrap">
+                    <?php if ( $cat_name ) : ?><span class="cb-cat-badge"><?php echo $cat_name; ?></span><?php endif; ?>
+                    <?php if ( has_post_thumbnail() ) : the_post_thumbnail('medium_large'); else : ?>
+                        <div style="height:100%; background:rgba(var(--dd-rgb-primary), 0.1); display:flex; align-items:center; justify-content:center; font-size:40px;">🌐</div>
+                    <?php endif; ?>
+                    <?php if($layout == 'grid'): ?>
+                        <svg class="cb-wave-overlay" viewBox="0 0 1440 54" preserveAspectRatio="none"><path d="M0,32 C240,54 480,0 720,32 C960,64 1200,8 1440,32 L1440,54 L0,54 Z"/></svg>
+                    <?php endif; ?>
+                </div>
+
+                <div class="cb-card-body">
+                    <div class="cb-card-meta">
+                        <?php echo get_the_date('d M, Y'); ?>
+                        <?php if ( $cat_name ) : ?><span class="cb-meta-dot"></span><?php endif; ?>
+                    </div>
+                    <h3 class="cb-card-title"><?php the_title(); ?></h3>
+                    <?php if($layout != 'float'): ?>
+                        <p class="cb-card-excerpt"><?php echo wp_trim_words( get_the_excerpt(), 18, '…' ); ?></p>
+                    <?php endif; ?>
+                    <div class="cb-card-footer">
+                        <span class="cb-read-more">
+                            Explorar Entrada
+                            <svg class="cb-arrow" viewBox="0 0 24 24"><path d="M13.025 1l-2.847 2.828 6.176 6.176h-16.354v3.992h16.354l-6.176 6.176 2.847 2.828 10.975-11z"/></svg>
+                        </span>
+                    </div>
+                </div>
+            </a>
+        <?php endwhile; wp_reset_postdata(); ?>
+        </div>
+    </div>
+    <?php
+    return ob_get_clean();
+}
+add_shortcode( 'custom_blog', 'custom_blog_shortcode_v2' );
